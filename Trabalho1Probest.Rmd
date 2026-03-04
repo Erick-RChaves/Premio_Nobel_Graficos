@@ -1,0 +1,351 @@
+---
+title: 'R e visualização'
+subtitle: 'Trabalho 1 de Probabilidade e estatística '
+author: 'Erick Chaves'
+date: 09 05 2025
+lang: 'pt-br'
+
+output: 
+  # To install these output formats, run
+  #   install.packages("devtools")
+  #   devtools::install_github("fnaufel/fnaufelRmd")
+  fnaufelRmd::html_report:
+    []
+---
+
+```{r setup, include=FALSE}
+source(
+  system.file(
+    "rmarkdown/resources/R/_common_report.R",
+    package = "fnaufelRmd"
+  )
+)
+
+library(gt)
+```
+
+    ```{r message=FALSE, eval=FALSE}
+    if (!require('devtools'))
+      install.packages('devtools')
+    
+    if (!require('fnaufelRmd'))
+      devtools::install_github("fnaufel/fnaufelRmd")
+    
+    pacotes <- c(
+      'conflicted',
+      'janitor',
+      'kableExtra',
+      'knitr',
+      'latex2exp',
+      'sessioninfo',
+      'summarytools',
+      'tidyverse'
+    )
+    
+    instalar_se_preciso <- function(x) {
+      
+      if (!require(x, character.only = TRUE))
+        install.packages(x)
+      
+    }
+    
+    invisible(sapply(pacotes, instalar_se_preciso))
+    ```
+
+# Leitura e limpeza dos dados
+```{r}
+library(tidyverse)
+library(summarytools)
+
+nobel_data <- read_csv("C:/Users/ERICK/Desktop/Trabalhos_R/nobel_laureates_data.csv")
+
+dados_Nobel <- nobel_data %>% 
+  rename(
+    Ano_Nobel = year,
+    premio_compar = prizeShare,
+    Categoria = category,
+    ID_laureado = laureateID,
+    Nome_Completo = fullName,
+    Genero = gender,
+    Data_nascimento = born,
+    Pais_nascimento = bornCountry,
+    Data_morte = died,
+    Pais_morte = diedCountry,
+    Nome_organizacao = organizationName,
+    
+  )
+
+dados_Nobel <- dados_Nobel %>%
+  mutate(Genero = recode(Genero,
+                         "female" = "Feminino",
+                         "male" = "Masculino"))
+
+
+dados_Nobel <- dados_Nobel %>%
+  mutate(Categoria = recode(Categoria,
+                            "chemistry" = "Química",
+                            "economics" = "Economia",
+                            "literature" = "Literatura",
+                            "medicine" = "Medicina",
+                            "peace" = "Paz",
+                            "physics" = "Física"))
+
+dados_Nobel <- dados_Nobel %>%
+  mutate(
+    Pais_morte = replace_na(Pais_morte, "vivo")
+  )
+
+dados_Nobel <- dados_Nobel %>%
+  mutate(
+    Data_morte = if_else(Data_morte == "0000-00-00", "vivo", Data_morte)
+  )
+
+extrair_ano <- function(data_str)
+{
+  if (is.na(data_str) || data_str == "vivo") return(NA_character_)
+  
+  if(str_detect(data_str, "^\\d{4}")){
+    return(str_sub(data_str, 1, 4))
+  }else{
+    return(str_sub(data_str, -4, -1))
+  }
+}
+
+dados_Nobel <- dados_Nobel %>%
+  mutate(
+    Ano_nascimento = sapply(Data_nascimento, extrair_ano),
+    Ano_Morte = if_else(
+      Data_morte == "vivo",
+      "vivo",
+      sapply(Data_morte, extrair_ano)    
+      )
+  )
+
+dados_Nobel <- dados_Nobel %>% 
+  mutate(Idade = Ano_Nobel - as.numeric(str_sub(Ano_nascimento, 1, 4)))
+
+dados_Nobel %>% glimpse()
+
+dfSummary(dados_Nobel)
+dados_Nobel %>% head()
+
+```
+
+para facilitar o processo de descobrir a idade dos laureados, separei os anos da data de nascimento e morte de cada um em colunas separadas, elas são Ano_nascimento e Ano_morte. isso deu um problema já que o dataset guarda a data diferente dependendo das informações, exemplo caso o autor soubesse o dia e o mês a data ficava como 20-01-2004, caso não soubesse o dia e mês ficava como 2004-00-00, tive que aprender a fazer função pra separar os casos.
+
+Todos os NA em Data_Morte, Ano_Morte e Local_Morte foram trocados por vivo,(dei uma conferida para saber se não existia alguem que morreu até o ano de 2023 e não teve data atualizada)
+
+# Visualização
+
+::: {.rmdimportant latex=1}
+
+* Todos os gráficos devem ser feitos com o pacote `ggplot2`.
+
+* Todos os gráficos devem incluir títulos, rótulos, legendas, e outros elementos para facilitar a compreensão. Imagine que seus gráficos serão publicados em uma revista científica.
+
+* [Para cada gráfico que você construir, inclua um parágrafo comentando as conclusões]{.hl} que podem ser tiradas a partir do gráfico.
+
+:::
+
+## *Scatter plots*
+
+```{r}
+dados_Nobel %>%
+  filter(Genero %in% c("Masculino", "Feminino")) %>%
+  mutate(Idade = Ano_Nobel - as.numeric(str_sub(Ano_nascimento, 1, 4))) %>%
+  ggplot(aes(x = Ano_Nobel, y = Idade, color = Genero, shape = Categoria)) +
+  geom_point(alpha = 0.6) +
+  labs(title = "Idade dos laureados ao longo dos anos",
+       x = "Ano do Nobel", y = "Idade", color = "Gênero") +
+  theme_minimal()
+```
+
+```{r}
+dados_Nobel %>%
+  filter(Genero %in% c("Masculino", "Feminino")) %>%
+  ggplot(aes(x = Ano_Nobel, y = Idade, color = Genero)) +
+  geom_point(alpha = 0.6) +
+  labs(title = "Idade dos laureados ao longo dos anos(com O Geo_smooth)",
+       x = "Ano do Nobel", y = "Idade", color = "Gênero") +
+  geom_smooth() +
+  theme_minimal() 
+```
+
+
+
+Um scatter plot  mostrando a idade do laureado ao vencer o nobel, com separação de cor entre o gênero masculino e femenino, Orgs ganhadoras foram retiradas para tentar dar maior clareza ao gráfico, também foi utilizado shapes diferentes se referindo a categoria do nobel ganho pela pessoa.
+
+Por ser um gráfico com muitos pontos e muito disperso o geom_smooth acaba não achando uma têndencia muito expressiva, tirando claro um obvio crescimento no número de laureados e na idade deles.
+
+Minha ideia com esse gráfico é dele ser um mais geral, aonde aspectos mais espécificos serão tratados nos outros mais abaixo.
+
+## Histogramas
+```{r}
+dados_Nobel %>%
+  mutate(decada = floor(Ano_Nobel / 10) * 10) %>%
+  ggplot(aes(x = decada)) +
+  geom_histogram(binwidth = 10, fill = "grey", color = "white") +
+  facet_wrap(~Categoria, scales = "free_y") +
+  labs(
+    title = "Prêmios por categoria ao longo das décadas",
+    x = "Década",
+    y = "Número de prêmios"
+  ) +
+  theme_minimal()
+```
+* Vários Histogramas juntos através de face_wrap mostrando a quantidade de prêmios por categoria 
+
+Observa-se que o prêmio nobel de economia não fazia parte da premiação desde início ,sendo criado por volta da década de 60.
+É que mesmo assim ele se torna um dos que mais recebe laureados por década.
+
+Outra coisa a se notar é que, se ocorre apenas uma premiação por ano, por que em uma década há mais de 10 ganhadores?
+Isso ocorre porque é possível que pessoas ou organizações compartilhem um mesmo Prêmio Nobel. Em cada ano, até três indivíduos podem ser laureados por categoria.
+Pórem o prêmio não é dado por "motivos" diferentes, se mais de uma pessoa ganhar uma categoria de um nobel elas estaram ganhando pela mesmo trabalho.
+
+E por que há menos de 10 ganhadores por década?
+A instituição pode decidir não premiar ninguém, ou por não achar que alguns dos canditados mereça o prêmio, ou por fatores externos. 
+
+Uma tendencia interessante é que as áreas mais cientificas(Medicina, Química, Física e Economia) é mais comum de terem prêmios compartilhados, já que por serem áreas de pesquisa dificilmente elas são realizadas sozinhas.
+
+Por outro lado, O prêmio de Literatura mostra que escritores em sua maioria não gostam de dividir os créditos.
+
+## *Boxplots*
+```{r}
+dados_Nobel %>% 
+  filter(Genero %in% c("Masculino", "Feminino")) %>%
+  ggplot(aes(x = Categoria, y = Idade, fill = Categoria)) +
+  labs(title = "Média de idade dos laureados por categoria") +
+  geom_boxplot() +
+  scale_y_continuous(breaks = seq(10, 100,5)) +
+  theme_minimal()
+```
+6 Boxplots mostrando a distribuição das idades dos laureados por categoria.
+As organizações ganhadoras foram removidas deste gráfico para manter a legibilidade, já que causam bastante variação e tornam a visualização mais caótica (um gráfico com elas está mais abaixo).
+
+As categorias apresentam variações entre si nos valores de mediana. Ainda assim, é possível afirmar que os vencedores do Nobel, em geral, recebem o prêmio em idades mais avançadas.
+
+A categoria de Física apresenta uma distribuição com maior dispersão, como indicado pelos bigodes mais longos da caixa — o que sugere que há laureados significativamente mais jovens e mais velhos em comparação às demais categorias, embora não sejam considerados outliers.
+
+A pessoa mais velha a ganhar um nobel, o recebeu aos 97 anos, sendo esse o outlier da box de Química
+Curiosamente a segunda pessoa mais velha a ganhar um nobel, recebeu aos 96 anos, mesmo assim ele não é considerado um outlier na box de física.
+
+
+
+```{r}
+dados_Nobel %>% 
+  filter(Genero %in% c("org")) %>%
+  ggplot(aes(x = Categoria, y = Idade, fill = Categoria)) +
+  geom_boxplot() +
+  scale_y_continuous(breaks = seq(10, 300,5)) +
+  theme_minimal()
+```
+Um boxplot se referindo apenas a idade das Orgs ganhadoras de nobel.
+Todas as Organizações a ganharem um nobel, ganharam o nobel da paz, entre elas cruz vermelha, médicos sem fronteiras etc.
+Uma das Orgs ganhadora foi a Friends Service Consil, que tem como data de fundação o ano de 1647 e ganhou um nobel no seu 300° ano de existência.
+
+
+```{r}
+dados_Nobel %>%
+  filter(Genero %in% c("Masculino", "Feminino")) %>%
+  ggplot(aes(x = Genero, y = Idade, fill = Genero )) +
+  labs(title = "Média de idade dos laureados por Gênero", x = "gênero", fill = "Gênero") +
+  geom_boxplot() +
+  scale_fill_manual(values = c("Masculino" = "skyblue", "Feminino" = "pink"))+
+  scale_y_continuous(breaks = seq(10, 100,5)) +
+  theme_minimal()
+```
+
+Um boxplot se referindo a distribuição das idades dos ganhadores do nobel entre gêneros.
+Ao separar a idade por gênero, mostra que a mediana da idades é maior nos homens do que nas mulheres.
+
+Os bigodes inferiores do boxplot feminino indicam uma maior dispersão abaixo da mediana, sugerindo que há mais mulheres laureadas com idades um pouco mais jovens do que a mediana.
+Já com os homens o cenário é o contrário, há uma levemente maior dispersão acima da mediana. 
+
+O Outlier mais baixo no box das mulheres é de Malala Yousafzai, que aos 17 anos ganhou um nobel da paz por luta pela educação das mulheres no Paquistão.
+
+## Barras e colunas
+```{r}
+dados_Nobel %>%
+  mutate(decada = factor(floor(Ano_Nobel / 10)*10)) %>%
+  ggplot(aes(x = decada, fill = Genero)) +
+  geom_bar() +
+  labs(
+    title = "ganhadores por gênero ao longo das décadas",
+    x = "Décadas",
+    y = "Número de laureados",
+    fill = "Gênero"
+  )+
+  scale_fill_manual(values = c("Masculino" = "skyblue", "Feminino" = "pink", "org" = "grey"))+
+theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+A coluna referente à década de 2020 é visivelmente menor, o que é esperado, já que a década ainda não terminou.
+É importante destacar que o número de laureados na década de 2020 provavelmente já é maior do que o apresentado aqui, pois o conjunto de dados abrange apenas até o ano de 2023.
+Outras décadas com número reduzido de laureados serão comentadas mais adiante.
+
+
+Nota a  uma disparidade significativa entre o número de mulheres e homens laureados por década.
+Contudo se nota também o aumento progressivo do número de mulheres ganhadoras em décadas mais recentes.
+É bastante provalvel a década de 2020 se tornara a década com a maior proporção de mulheres laureadas, por já possuir um número expressivo em apenas 4 anos de premiações(2020- 2023)
+Observa-se que não houve nenhuma mulher laureada durante a década de 1950.
+
+Além disso, organizações (orgs) nunca apresentaram um número expressivo de laureações ao longo das décadas.
+
+
+## Gráficos de linha
+
+```{r}
+dados_Nobel %>%
+  count(Ano_Nobel) %>%
+  ggplot(aes(x=Ano_Nobel, y=n)) +
+  geom_line(color = "blue") + 
+  labs(title = "Número de laureados ao longo dos anos", y ="Número de laureados")+
+  scale_y_continuous(breaks = seq(0, 15, 3))+
+  theme_minimal()
+    
+```
+Observa-se um aumento ao longo dos anos da quantidade de laureados,devido da criação do nobel de economia no final da década de 1960,além do fato ter se tornado cada vez mais comum laureações compartilhadas.
+Também repare que em nenhum ano houve uma edição "máxima" do nobel, onde cada categoria teria 3 laureados, nem mesmo antes do nobel de economia ser criado
+
+Se a linha do gráfico estiver uma reta horizontal em um intervalo significa que por alguns anos consecutivos a quantidade de ganhadores foi a mesma.
+
+Existe 2 intervalos de tempo curiosos para se focar, um entre o ano de 1914 e 1918, onde é possivel ver o ponto mais baixo do gráfico, o outro o intervalo de 1939 e 1945, que apesar de não parecer ter nada de diferente no gráfico, apresenta anormalidades.
+
+Esses dois intervalos correspondem respectivamente a Primeira e a Segunda guerra Mundial.
+
+Esses dois intervalos serão comentados abaixo.
+
+```{r}
+dados_filtrado1 <- dados_Nobel %>%
+  filter(Ano_Nobel >= 1914 & Ano_Nobel <= 1918) %>%
+  count(Ano_Nobel)
+  
+ggplot(dados_filtrado1, aes(x=Ano_Nobel, y=n)) +
+  geom_line(color = "blue") + 
+  labs(title = "Número de laureados durante a primeira guerra", y = "Número de laureados" ) +
+  scale_y_continuous(breaks = seq(0, 4, 1))
+```
+* Observa-se o baixo número de laureados por ano durante o período, causada provavelmente pelas tensões da Primeira guerra na europa, chegando no apíce no ano de 1916 aonde uma única pessoa foi laureada.
+* Curiosamente o unico nobel dado no ano de 1916, foi o nobel de literatura, sendo dado a Verner von Heidenstam, pelo livro Vallfart och vandringsår.
+
+```{r}
+dados_filtrado2 <- dados_Nobel %>%
+  filter(Ano_Nobel >= 1939 & Ano_Nobel <= 1945) %>%
+  count(Ano_Nobel)
+
+ggplot(dados_filtrado2, aes(x = Ano_Nobel, y=n)) +
+  geom_line(color = "blue") +
+  labs(title = "Número de Laureados durante a segunda Guerra", y = "Número de laureados")+
+  scale_y_continuous(breaks = seq(0, 10, 1)) 
+  
+```
+
+* Esse é o gráfico de do período correspondente a segunda guerra
+* Ele é meio estranho já que na maneira que eu montei o script do gráfico, ele não interpreta bem os anos sem registros.
+* Entre os anos de 1940 e 1942 não houve premiações do nobel, devido que durante o período a Noruega estava sendo ocupada pela Alemanha nazista.
+
+Então, da maneira como o código funciona, a linha não assume o valor zero entre 1940 e 1942. Como essas entradas não existem no dataset, ela simplesmente pula de 1939 para 1943, mantendo a aparência de anos consecutivos e preservando uma inclinação coerente. 
+
+
+
+
+
